@@ -1,7 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// Prisma schema for Platform Jalan Rusak (National Crowdsourced Road Damage Reporting)
+// Prisma ORM 7 configuration: datasource URL is configured in prisma7.config.ts
 
 generator client {
   provider = "prisma-client"
@@ -10,4 +8,391 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ============================================================================
+// Enums
+// ============================================================================
+
+enum AdminRole {
+  SUPER_ADMIN
+  VERIFIER
+  OPERATOR
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  DUPLICATE
+}
+
+enum HandlingStatus {
+  NOT_STARTED
+  UNDER_REVIEW
+  PROPOSED
+  BUDGET_PROPOSED
+  BUDGET_APPROVED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum PublicationStatus {
+  PUBLISHED
+  HIDDEN
+  REMOVED
+}
+
+enum LocationSource {
+  GPS
+  MAP
+  MANUAL
+  GPS_AND_MAP
+}
+
+enum ImageType {
+  INITIAL
+  PROGRESS
+  COMPLETION
+}
+
+enum CommentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  HIDDEN
+}
+
+enum StatusType {
+  VERIFICATION
+  HANDLING
+}
+
+enum AssignmentStatus {
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+// ============================================================================
+// A. Identity and Access
+// ============================================================================
+
+model Guest {
+  id         String   @id @default(uuid()) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz
+
+  sessions GuestSession[]
+  reports  Report[]
+  comments Comment[]
+
+  @@index([lastSeenAt])
+  @@map("guests")
+}
+
+model GuestSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  guestId   String    @map("guest_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  guest Guest @relation(fields: [guestId], references: [id], onDelete: Cascade)
+
+  @@index([guestId])
+  @@index([expiresAt])
+  @@map("guest_sessions")
+}
+
+model Admin {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String    @db.VarChar(120)
+  email        String    @unique @db.VarChar(255)
+  passwordHash String    @map("password_hash") @db.Text
+  role         AdminRole
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  sessions      AdminSession[]
+  statusChanges ReportStatusHistory[]
+  assignments   ReportAssignment[]
+  auditLogs     AuditLog[]
+
+  @@index([role, isActive])
+  @@map("admins")
+}
+
+model AdminSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  adminId   String    @map("admin_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  admin Admin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+// ============================================================================
+// B. Geographic Master Data (Indonesian Administrative Regions)
+// ============================================================================
+
+model Province {
+  // Official Kemendagri/BPS province code (e.g., "11", "32")
+  id   String @id @db.VarChar(16)
+  name String @db.VarChar(120)
+
+  regencies Regency[]
+  reports   Report[]
+
+  @@index([name])
+  @@map("provinces")
+}
+
+model Regency {
+  // Official Kemendagri/BPS regency/city code (e.g., "3273" or "32.73")
+  id         String @id @db.VarChar(16)
+  provinceId String @map("province_id") @db.VarChar(16)
+  name       String @db.VarChar(120)
+
+  province  Province   @relation(fields: [provinceId], references: [id], onDelete: Restrict)
+  districts District[]
+  reports   Report[]
+
+  @@unique([id, provinceId])
+  @@index([provinceId])
+  @@index([name])
+  @@map("regencies")
+}
+
+model District {
+  // Official Kemendagri/BPS district (kecamatan) code
+  id        String @id @db.VarChar(16)
+  regencyId String @map("regency_id") @db.VarChar(16)
+  name      String @db.VarChar(120)
+
+  regency  Regency   @relation(fields: [regencyId], references: [id], onDelete: Restrict)
+  villages Village[]
+  reports  Report[]
+
+  @@unique([id, regencyId])
+  @@index([regencyId])
+  @@index([name])
+  @@map("districts")
+}
+
+model Village {
+  // Official Kemendagri/BPS village (kelurahan/desa) code
+  id         String @id @db.VarChar(16)
+  districtId String @map("district_id") @db.VarChar(16)
+  name       String @db.VarChar(120)
+
+  district District @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  reports  Report[]
+
+  @@unique([id, districtId])
+  @@index([districtId])
+  @@index([name])
+  @@map("villages")
+}
+
+// ============================================================================
+// C. Damage Categories
+// ============================================================================
+
+model DamageCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(50)
+  name        String   @db.VarChar(120)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  reports Report[]
+
+  @@index([isActive])
+  @@map("damage_categories")
+}
+
+// ============================================================================
+// D. Reporting
+// ============================================================================
+
+model Report {
+  id         String @id @default(uuid()) @db.Uuid
+  publicCode String @unique @map("public_code") @db.VarChar(32)
+  guestId    String @map("guest_id") @db.Uuid
+
+  categoryId  String @map("category_id") @db.Uuid
+  title       String @db.VarChar(200)
+  description String @db.Text
+
+  address        String         @db.Text
+  landmark       String?        @db.VarChar(255)
+  latitude       Decimal?       @db.Decimal(10, 7)
+  longitude      Decimal?       @db.Decimal(10, 7)
+  locationSource LocationSource @map("location_source")
+  accuracyMeters Float?         @map("accuracy_meters")
+
+  provinceId String  @map("province_id") @db.VarChar(16)
+  regencyId  String  @map("regency_id") @db.VarChar(16)
+  districtId String? @map("district_id") @db.VarChar(16)
+  villageId  String? @map("village_id") @db.VarChar(16)
+
+  duplicateOfId String? @map("duplicate_of_id") @db.Uuid
+
+  verificationStatus VerificationStatus @default(PENDING) @map("verification_status")
+  handlingStatus     HandlingStatus     @default(NOT_STARTED) @map("handling_status")
+  publicationStatus  PublicationStatus  @default(PUBLISHED) @map("publication_status")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  guest    Guest          @relation(fields: [guestId], references: [id], onDelete: Restrict)
+  category DamageCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  province Province  @relation(fields: [provinceId], references: [id], onDelete: Restrict)
+  regency  Regency   @relation(fields: [regencyId], references: [id], onDelete: Restrict)
+  district District? @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  village  Village?  @relation(fields: [villageId], references: [id], onDelete: Restrict)
+
+  duplicateOf Report?  @relation("ReportDuplicates", fields: [duplicateOfId], references: [id], onDelete: Restrict)
+  duplicates  Report[] @relation("ReportDuplicates")
+
+  images        ReportImage[]
+  comments      Comment[]
+  statusHistory ReportStatusHistory[]
+  assignments   ReportAssignment[]
+
+  @@index([guestId])
+  @@index([categoryId])
+  @@index([provinceId, regencyId])
+  @@index([districtId])
+  @@index([villageId])
+  @@index([duplicateOfId])
+  @@index([publicationStatus, verificationStatus, handlingStatus])
+  @@index([createdAt])
+  @@map("reports")
+}
+
+// ============================================================================
+// E. Report Images
+// ============================================================================
+
+model ReportImage {
+  id         String    @id @default(uuid()) @db.Uuid
+  reportId   String    @map("report_id") @db.Uuid
+  storageKey String    @unique @map("storage_key") @db.VarChar(512)
+  imageType  ImageType @map("image_type")
+  mimeType   String    @map("mime_type") @db.VarChar(100)
+  sizeBytes  Int       @map("size_bytes")
+  width      Int?
+  height     Int?
+  sequence   Int       @default(0)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId, imageType, sequence])
+  @@map("report_images")
+}
+
+// ============================================================================
+// F. Comments
+// ============================================================================
+
+model Comment {
+  id          String        @id @default(uuid()) @db.Uuid
+  reportId    String        @map("report_id") @db.Uuid
+  guestId     String        @map("guest_id") @db.Uuid
+  displayName String        @map("display_name") @db.VarChar(100)
+  content     String        @db.VarChar(2000)
+  status      CommentStatus @default(PENDING)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  guest  Guest  @relation(fields: [guestId], references: [id], onDelete: Restrict)
+
+  @@index([reportId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([reportId, status, createdAt])
+  @@index([guestId])
+  @@map("comments")
+}
+
+// ============================================================================
+// G. Report Status History
+// ============================================================================
+
+model ReportStatusHistory {
+  id         String     @id @default(uuid()) @db.Uuid
+  reportId   String     @map("report_id") @db.Uuid
+  adminId    String     @map("admin_id") @db.Uuid
+  statusType StatusType @map("status_type")
+  oldStatus  String     @map("old_status") @db.VarChar(50)
+  newStatus  String     @map("new_status") @db.VarChar(50)
+  notes      String?    @db.Text
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  admin  Admin  @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([reportId, createdAt])
+  @@index([adminId, createdAt])
+  @@index([statusType])
+  @@map("report_status_history")
+}
+
+// ============================================================================
+// H. Report Assignment
+// ============================================================================
+
+model ReportAssignment {
+  id          String           @id @default(uuid()) @db.Uuid
+  reportId    String           @map("report_id") @db.Uuid
+  adminId     String           @map("admin_id") @db.Uuid
+  status      AssignmentStatus @default(ASSIGNED)
+  assignedAt  DateTime         @default(now()) @map("assigned_at") @db.Timestamptz
+  completedAt DateTime?        @map("completed_at") @db.Timestamptz
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  admin  Admin  @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([reportId, assignedAt])
+  @@index([adminId, status])
+  @@map("report_assignments")
+}
+
+// ============================================================================
+// I. Audit Log
+// ============================================================================
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  adminId    String   @map("admin_id") @db.Uuid
+  action     String   @db.VarChar(100)
+  entityType String   @map("entity_type") @db.VarChar(100)
+  entityId   String   @map("entity_id") @db.VarChar(100)
+  metadata   Json?    @db.JsonB
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  admin Admin @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([adminId])
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([entityId])
+  @@map("audit_logs")
 }
