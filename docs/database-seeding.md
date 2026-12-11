@@ -62,10 +62,10 @@ The seed script **never fabricates** Indonesian administrative region codes. Pop
 
 Place four CSV files in `prisma/data/regions/` (or pass `--dir <path>` / set `REGIONS_DATA_DIR`):
 
-1. `provinces.csv`: `id,name` (e.g., `32,JAWA BARAT`)
-2. `regencies.csv`: `id,province_id,name` (e.g., `3273,32,KOTA BANDUNG`)
-3. `districts.csv`: `id,regency_id,name` (e.g., `327301,3273,BANDUNG KULON`)
-4. `villages.csv`: `id,district_id,name` (e.g., `3273011001,327301,GEMPOLSARI`)
+1. `provinces.csv`: `id,name` (e.g., `16,SUMATERA SELATAN`)
+2. `regencies.csv`: `id,province_id,name` (e.g., `1603,16,KABUPATEN MUARA ENIM`)
+3. `districts.csv`: `id,regency_id,name` (e.g., `160302,1603,MUARA ENIM`)
+4. `villages.csv`: `id,district_id,name` (e.g., `1603021016,160302,AIR LINTANG`)
 
 Header rows (`id,...`, `code,...`, or `kode,...`) are automatically skipped if present.
 
