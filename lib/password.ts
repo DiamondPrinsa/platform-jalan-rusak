@@ -1,10 +1,10 @@
-import { argon2Sync, randomBytes, timingSafeEqual } from "node:crypto";
+import { argon2, randomBytes, timingSafeEqual } from "node:crypto";
 
-const ARGON2ID_MEMORY_KIB = 65536; // 64 MiB
-const ARGON2ID_PASSES = 3;
-const ARGON2ID_PARALLELISM = 1;
-const ARGON2ID_TAG_LENGTH = 32;
-const ARGON2ID_SALT_LENGTH = 16;
+export const ARGON2ID_MEMORY_KIB = 65536; // 64 MiB
+export const ARGON2ID_PASSES = 3;
+export const ARGON2ID_PARALLELISM = 1;
+export const ARGON2ID_TAG_LENGTH = 32;
+export const ARGON2ID_SALT_LENGTH = 16;
 
 function toBase64NoPad(buffer: Buffer): string {
   return buffer.toString("base64").replace(/=+$/g, "");
@@ -15,18 +15,49 @@ function fromBase64NoPad(value: string): Buffer {
   return Buffer.from(value + "=".repeat(paddingNeeded), "base64");
 }
 
+function deriveArgon2idKey(params: {
+  password: string;
+  salt: Buffer;
+  memory: number;
+  passes: number;
+  parallelism: number;
+  tagLength: number;
+}): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    argon2(
+      "argon2id",
+      {
+        message: params.password,
+        nonce: params.salt,
+        memory: params.memory,
+        passes: params.passes,
+        parallelism: params.parallelism,
+        tagLength: params.tagLength,
+      },
+      (error, derivedKey) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+        resolve(derivedKey);
+      }
+    );
+  });
+}
+
 /**
- * Hashes a plaintext password using Argon2id and returns a PHC-formatted string.
+ * Hashes a plaintext password using Argon2id (64 MiB, 3 passes, parallelism 1)
+ * and returns a PHC-formatted string. Used by Better Auth's credential provider.
  */
-export function hashPassword(password: string): string {
+export async function hashPassword(password: string): Promise<string> {
   if (password.length === 0) {
     throw new Error("Password must not be empty.");
   }
 
   const salt = randomBytes(ARGON2ID_SALT_LENGTH);
-  const derivedKey = argon2Sync("argon2id", {
-    message: password,
-    nonce: salt,
+  const derivedKey = await deriveArgon2idKey({
+    password,
+    salt,
     memory: ARGON2ID_MEMORY_KIB,
     passes: ARGON2ID_PASSES,
     parallelism: ARGON2ID_PARALLELISM,
@@ -38,8 +69,16 @@ export function hashPassword(password: string): string {
 
 /**
  * Verifies a plaintext password against a PHC-formatted Argon2id hash string.
+ * Used by Better Auth's credential provider.
  */
-export function verifyPassword(password: string, storedHash: string): boolean {
+export async function verifyPassword(
+  password: string,
+  storedHash: string
+): Promise<boolean> {
+  if (password.length === 0) {
+    return false;
+  }
+
   const parts = storedHash.split("$");
   if (parts.length !== 6 || parts[1] !== "argon2id" || parts[2] !== "v=19") {
     return false;
@@ -69,9 +108,9 @@ export function verifyPassword(password: string, storedHash: string): boolean {
     return false;
   }
 
-  const derivedKey = argon2Sync("argon2id", {
-    message: password,
-    nonce: salt,
+  const derivedKey = await deriveArgon2idKey({
+    password,
+    salt,
     memory,
     passes,
     parallelism,
