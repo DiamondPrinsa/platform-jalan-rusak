@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { hashPassword } from "../lib/password";
+import { bootstrapSuperAdmin } from "../lib/auth/admin-provisioning";
 import { createPrismaClient } from "../lib/prisma";
 
 interface SeedCategory {
@@ -75,7 +75,7 @@ async function seedDamageCategories(prisma: ReturnType<typeof createPrismaClient
   );
 }
 
-async function seedSuperAdmin(prisma: ReturnType<typeof createPrismaClient>): Promise<void> {
+async function seedSuperAdmin(): Promise<void> {
   const rawName = process.env.SEED_ADMIN_NAME?.trim() ?? "";
   const rawEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase() ?? "";
   const rawPassword = process.env.SEED_ADMIN_PASSWORD ?? "";
@@ -87,33 +87,19 @@ async function seedSuperAdmin(prisma: ReturnType<typeof createPrismaClient>): Pr
     return;
   }
 
-  const existingAdmin = await prisma.admin.findUnique({
-    where: { email: rawEmail },
-    select: { id: true, role: true },
+  const result = await bootstrapSuperAdmin({
+    name: rawName,
+    email: rawEmail,
+    password: rawPassword,
   });
 
-  if (existingAdmin) {
+  if (result.created) {
+    console.log(`[seed] Initial SUPER_ADMIN created for ${result.email}.`);
+  } else {
     console.log(
-      `[seed] Initial SUPER_ADMIN already exists for ${rawEmail} (role: ${existingAdmin.role}); skipping without overwriting.`
+      `[seed] Initial SUPER_ADMIN already exists for ${result.email} (role: ${result.role}); skipping without overwriting.`
     );
-    return;
   }
-
-  const passwordHash = hashPassword(rawPassword);
-
-  await prisma.admin.upsert({
-    where: { email: rawEmail },
-    update: {},
-    create: {
-      name: rawName,
-      email: rawEmail,
-      passwordHash,
-      role: "SUPER_ADMIN",
-      isActive: true,
-    },
-  });
-
-  console.log(`[seed] Initial SUPER_ADMIN created for ${rawEmail}.`);
 }
 
 async function main(): Promise<void> {
@@ -121,7 +107,7 @@ async function main(): Promise<void> {
 
   try {
     await seedDamageCategories(prisma);
-    await seedSuperAdmin(prisma);
+    await seedSuperAdmin();
   } finally {
     await prisma.$disconnect();
   }
