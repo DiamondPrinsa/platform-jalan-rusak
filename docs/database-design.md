@@ -8,7 +8,7 @@ This document describes the PostgreSQL database architecture for **Platform Jala
 
 The database is organized into nine cohesive domains:
 
-1. **Identity and Access (`guests`, `guest_sessions`, `admins`, `admin_sessions`)**: Anonymous browser-based guest tracking via hashed HTTP-only cookie sessions, plus role-based administrator accounts (`SUPER_ADMIN`, `VERIFIER`, `OPERATOR`).
+1. **Identity and Access (`guests`, `guest_sessions`, `users`, `sessions`, `accounts`, `verifications`, `rate_limits`, `admins`)**: Anonymous browser-based guest tracking via SHA-256 hashed HTTP-only cookie sessions, plus Better Auth administrator authentication linked 1:1 to domain `Admin` accounts (`SUPER_ADMIN`, `VERIFIER`, `OPERATOR`).
 2. **Geographic Master Data (`provinces`, `regencies`, `districts`, `villages`)**: Four-level Indonesian administrative hierarchy keyed by official Kemendagri/BPS region codes.
 3. **Damage Categories (`damage_categories`)**: Managed taxonomy of road damage types.
 4. **Reporting (`reports`)**: Core citizen road damage reports with location metadata, region links, duplicate pointer, and decoupled verification/handling/publication states.
@@ -26,8 +26,12 @@ The database is organized into nine cohesive domains:
 | :--- | :--- | :--- | :--- |
 | `guests` | `Guest` | `id` (UUID) | Anonymous reporter/commenter identity tied to browser sessions. |
 | `guest_sessions` | `GuestSession` | `id` (UUID) | Hashed guest session tokens with expiration and revocation timestamps. |
-| `admins` | `Admin` | `id` (UUID) | Administrator accounts with Argon2id password hashes and RBAC roles. |
-| `admin_sessions` | `AdminSession` | `id` (UUID) | Hashed admin session tokens with expiration and revocation timestamps. |
+| `users` | `User` | `id` (UUID) | Better Auth administrator authentication identity (`name`, `email`, `email_verified`). |
+| `sessions` | `Session` | `id` (UUID) | Better Auth database-backed administrator sessions. |
+| `accounts` | `Account` | `id` (UUID) | Better Auth credential accounts storing Argon2id password hashes. |
+| `verifications` | `Verification` | `id` (UUID) | Better Auth verification and token records. |
+| `rate_limits` | `RateLimit` | `id` (UUID) | Shared PostgreSQL-backed rate-limiting counters for auth and guest sessions. |
+| `admins` | `Admin` | `id` (UUID) | Domain administrator profile linked 1:1 to `users.id` with RBAC `role` and `is_active`. |
 | `provinces` | `Province` | `id` (VarChar(16)) | Official Indonesian province code and name. |
 | `regencies` | `Regency` | `id` (VarChar(16)) | Official regency/city (kabupaten/kota) code, parent `province_id`, and name. |
 | `districts` | `District` | `id` (VarChar(16)) | Official district (kecamatan) code, parent `regency_id`, and name. |
@@ -57,10 +61,12 @@ Guest ──< GuestSession
 Province ──< Regency ──< District ──< Village
    └───────────┴────────────┴────────────┴──< Report
 
-Admin ──< AdminSession
-  ├──< ReportStatusHistory
-  ├──< ReportAssignment
-  └──< AuditLog
+User ──< Session
+  ├──< Account
+  └─── Admin (1:1 via user_id)
+         ├──< ReportStatusHistory
+         ├──< ReportAssignment
+         └──< AuditLog
 ```
 
 Key referential delete behaviors:
