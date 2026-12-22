@@ -12,6 +12,7 @@ export const ROLE_PERMISSIONS: RolePermissionMap = {
     "reports.verify",
     "reports.reject",
     "reports.mark_duplicate",
+    "comments.moderate",
   ],
   [AdminRole.OPERATOR]: [
     "reports.read",
