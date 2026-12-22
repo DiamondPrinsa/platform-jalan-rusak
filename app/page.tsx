@@ -1,69 +1,21 @@
-import Image from "next/image";
+import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { getPublicSummary } from "@/features/public-reporting/public-reporting.repository";
+import { PublicShell, ReportCard } from "@/features/public-reporting/public-ui";
+import { HomeSkeleton } from "@/features/loading/skeletons";
 
 export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+  return <PublicShell><Suspense fallback={<HomeSkeleton />}><HomeContent /></Suspense></PublicShell>;
+}
+
+async function HomeContent() {
+  await connection();
+  const summary = await getPublicSummary();
+  return <main>
+    <section className="hero"><div className="hero-inner"><div className="hero-copy"><span className="eyebrow"><span className="eyebrow-dot" />Jalan aman dimulai dari kepedulian</span><h1>Temukan jalan rusak?<br /><em>Laporkan bersama.</em></h1><p>Bantu pemerintah mengetahui kondisi jalan di sekitar Anda. Satu laporan yang jelas bisa menjadi langkah awal perbaikan.</p><div className="hero-actions"><Link className="button button-primary" href="/reports/new">Laporkan kerusakan <span aria-hidden="true">→</span></Link><Link className="button button-light" href="/reports">Jelajahi laporan</Link></div><div className="hero-note"><span aria-hidden="true">✓</span> Gratis dan mudah. Tidak perlu membuat akun.</div></div><div className="hero-art" aria-hidden="true"><div className="sun"/><div className="hill hill-back"/><div className="hill hill-front"/><div className="road"><i/><i/><i/></div><div className="pin"><b>!</b></div><div className="art-label">Perhatian warga<br /><strong>membuka jalan perbaikan</strong></div></div></div></section>
+    <section className="stats-section" aria-label="Ringkasan laporan"><div className="stats-inner"><div className="stats-intro"><span className="eyebrow">Dampak bersama</span><h2>Setiap laporan<br />berarti.</h2><p>Data laporan yang sudah dipublikasikan untuk semua.</p></div><div className="stat"><span className="stat-icon">↗</span><strong>{summary.total.toLocaleString("id-ID")}</strong><span>Laporan dipublikasikan</span></div><div className="stat"><span className="stat-icon stat-yellow">◷</span><strong>{summary.pending.toLocaleString("id-ID")}</strong><span>Menunggu verifikasi</span></div><div className="stat"><span className="stat-icon stat-blue">⚒</span><strong>{summary.inProgress.toLocaleString("id-ID")}</strong><span>Sedang ditangani</span></div><div className="stat"><span className="stat-icon stat-green">✓</span><strong>{summary.completed.toLocaleString("id-ID")}</strong><span>Penanganan selesai</span></div></div></section>
+    <section className="latest-section"><div className="section-heading"><div><span className="eyebrow">Dari berbagai daerah</span><h2>Laporan terbaru</h2><p>Lihat kondisi jalan yang baru saja dilaporkan warga.</p></div><Link className="text-link" href="/reports">Lihat semua laporan <span aria-hidden="true">→</span></Link></div>{summary.latest.length ? <div className="report-grid">{summary.latest.map((report) => <ReportCard key={report.publicCode} report={report} />)}</div> : <div className="empty-state"><span aria-hidden="true">🛣️</span><h3>Belum ada laporan</h3><p>Jadilah warga pertama yang membantu mencatat kondisi jalan.</p><Link className="button button-primary" href="/reports/new">Buat laporan pertama</Link></div>}</section>
+    <section className="cta-band"><div className="cta-icon" aria-hidden="true">📍</div><div><span className="eyebrow">Mulai dari sekitar Anda</span><h2>Jalan rusak tidak harus dibiarkan.</h2><p>Ambil foto, tentukan lokasi, dan ceritakan kondisinya.</p></div><Link className="button button-dark" href="/reports/new">Buat laporan <span aria-hidden="true">→</span></Link></section>
+  </main>;
 }

@@ -102,3 +102,7 @@ pnpm lint
 
 > [!NOTE]
 > At the time of Milestone 1, `package.json` specifies `typescript@^7.0.2` alongside `eslint-config-next@16.5.1` (`typescript-eslint@8.75.0`), so `pnpm lint` exits with `typescript-eslint does not support TS 7.0` until `typescript-eslint` supports TypeScript 7.0. Type checking via `pnpm exec tsc --noEmit` works directly.
+
+## 5. Public reporting (M3)
+
+Public report browsing works from the existing PostgreSQL database. To submit a report with photos, configure the S3-compatible `S3_*` variables in `.env`; the bucket must be private and support SigV4 path-style requests. See [image storage](image-storage.md) for details. The camera and report photo limit defaults to four photos and 8 MiB each and can be adjusted with `NEXT_PUBLIC_REPORT_MAX_IMAGES` and `NEXT_PUBLIC_REPORT_MAX_IMAGE_BYTES` (set identical values for the server and browser build). The development map uses OpenStreetMap tiles by default. Configure `NEXT_PUBLIC_MAP_TILE_URL` to a `{z}/{x}/{y}` tile template for another provider.
