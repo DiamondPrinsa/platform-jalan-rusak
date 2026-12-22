@@ -5,10 +5,11 @@ import { listPublicReports, getPublicFilterOptions } from "@/features/public-rep
 import { reportQuerySchema } from "@/features/public-reporting/public-reporting.schemas";
 import { PublicShell, ReportCard, statusLabel } from "@/features/public-reporting/public-ui";
 import { VerificationStatus, HandlingStatus } from "@/generated/prisma/enums";
+import { ListingSkeleton } from "@/features/loading/skeletons";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export default function ReportsPage({ searchParams }: { searchParams: SearchParams }) {
-  return <PublicShell><Suspense fallback={<main className="page-container" aria-busy="true"><p>Memuat laporan…</p></main>}><ReportsContent searchParams={searchParams} /></Suspense></PublicShell>;
+  return <PublicShell><Suspense fallback={<ListingSkeleton />}><ReportsContent searchParams={searchParams} /></Suspense></PublicShell>;
 }
 
 async function ReportsContent({ searchParams }: { searchParams: SearchParams }) {

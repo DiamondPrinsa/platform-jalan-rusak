@@ -3,9 +3,10 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { getPublicSummary } from "@/features/public-reporting/public-reporting.repository";
 import { PublicShell, ReportCard } from "@/features/public-reporting/public-ui";
+import { HomeSkeleton } from "@/features/loading/skeletons";
 
 export default function Home() {
-  return <PublicShell><Suspense fallback={<main className="latest-section" aria-busy="true"><p>Memuat ringkasan laporan…</p></main>}><HomeContent /></Suspense></PublicShell>;
+  return <PublicShell><Suspense fallback={<HomeSkeleton />}><HomeContent /></Suspense></PublicShell>;
 }
 
 async function HomeContent() {

@@ -5,9 +5,10 @@ import { notFound } from "next/navigation";
 import { getPublicReport } from "@/features/public-reporting/public-reporting.repository";
 import { PublicShell, statusLabel } from "@/features/public-reporting/public-ui";
 import { LocationMap } from "@/features/public-reporting/location-map";
+import { DetailSkeleton } from "@/features/loading/skeletons";
 
 export default function ReportDetailPage({ params }: { params: Promise<{ publicCode: string }> }) {
-  return <PublicShell><Suspense fallback={<main className="page-container" aria-busy="true"><p>Memuat detail laporan…</p></main>}><ReportDetail params={params} /></Suspense></PublicShell>;
+  return <PublicShell><Suspense fallback={<DetailSkeleton />}><ReportDetail params={params} /></Suspense></PublicShell>;
 }
 
 async function ReportDetail({ params }: { params: Promise<{ publicCode: string }> }) {

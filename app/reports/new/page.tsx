@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { LoadingMessage } from "@/features/loading/skeletons";
 import { connection } from "next/server";
 import { getPublicLookups } from "@/features/public-reporting/public-reporting.repository";
 import { PublicShell } from "@/features/public-reporting/public-ui";
 import { ReportForm } from "@/features/public-reporting/report-form";
 
 export default function NewReportPage() {
-  return <PublicShell><main className="page-container new-report-page"><div className="breadcrumbs"><Link href="/">Beranda</Link><span>/</span><span>Buat laporan</span></div><div className="page-heading form-page-heading"><div><span className="eyebrow">Laporan warga</span><h1>Laporkan jalan rusak</h1><p>Isi informasi berikut. Laporan Anda akan langsung tersedia untuk publik dan menunggu verifikasi.</p></div></div><Suspense fallback={<p aria-busy="true">Memuat formulir…</p>}><NewReportForm /></Suspense></main></PublicShell>;
+  return <PublicShell><main className="page-container new-report-page"><div className="breadcrumbs"><Link href="/">Beranda</Link><span>/</span><span>Buat laporan</span></div><div className="page-heading form-page-heading"><div><span className="eyebrow">Laporan warga</span><h1>Laporkan jalan rusak</h1><p>Isi informasi berikut. Laporan Anda akan langsung tersedia untuk publik dan menunggu verifikasi.</p></div></div><Suspense fallback={<LoadingMessage>Memuat formulir…</LoadingMessage>}><NewReportForm /></Suspense></main></PublicShell>;
 }
 
 async function NewReportForm() {
