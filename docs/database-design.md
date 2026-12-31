@@ -113,7 +113,7 @@ Key referential delete behaviors:
 - **Reports**: Unique `reports(public_code)`; indexes on `guest_id`, `category_id`, `(province_id, regency_id)`, `district_id`, `village_id`, `duplicate_of_id`, `(publication_status, verification_status, handling_status)`, and `created_at`.
 - **Report Images**: Unique `report_images(storage_key)`; composite index `(report_id, image_type, sequence)`.
 - **Comments**: Individual indexes on `report_id`, `status`, `created_at`, `guest_id`, plus composite `(report_id, status, created_at)`.
-- **Status History & Assignments**: `(report_id, created_at)` and `(admin_id, created_at)` on `report_status_history`; `(report_id, assigned_at)` and `(admin_id, status)` on `report_assignments`, plus partial unique index `uq_report_assignments_active_report_admin`.
+- **Status History & Assignments**: `(report_id, created_at)` and `(admin_id, created_at)` on `report_status_history`; `(report_id, assigned_at)` and `(admin_id, status)` on `report_assignments`, plus partial unique index `uq_report_assignments_active_report`.
 - **Audit Logs**: Indexes on `admin_id`, `created_at`, `entity_id`, and `(entity_type, entity_id)`.
 
 ---
@@ -134,7 +134,7 @@ Custom SQL constraints in `prisma/migrations/20261211082526_init_database_founda
   - `chk_reports_village_requires_district`: `village_id IS NULL OR district_id IS NOT NULL`
   - Trigger `trg_reports_geographic_hierarchy`: verifies `regency_id` belongs to `province_id`, optional `district_id` belongs to `regency_id`, and optional `village_id` belongs to `district_id`.
 - **Active Assignment Uniqueness**:
-  - Partial unique index `uq_report_assignments_active_report_admin` on `report_assignments(report_id, admin_id) WHERE status IN ('ASSIGNED', 'IN_PROGRESS')`.
+  - Migration `20261231000000_one_active_assignment_per_report` enforces a single active assignment per report with a partial unique index on `report_assignments(report_id) WHERE status IN ('ASSIGNED', 'IN_PROGRESS')`.
   - `chk_report_assignments_completed_at`: `completed_at IS NULL OR completed_at >= assigned_at`.
 - **Comments, Images, Sessions, and Status History**:
   - `chk_comments_content_length`: `char_length(trim(content)) >= 1 AND char_length(content) <= 2000`
