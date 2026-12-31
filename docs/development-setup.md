@@ -106,3 +106,7 @@ pnpm lint
 ## 5. Public reporting (M3)
 
 Public report browsing works from the existing PostgreSQL database. To submit a report with photos, configure the S3-compatible `S3_*` variables in `.env`; the bucket must be private and support SigV4 path-style requests. See [image storage](image-storage.md) for details. The camera and report photo limit defaults to four photos and 8 MiB each and can be adjusted with `NEXT_PUBLIC_REPORT_MAX_IMAGES` and `NEXT_PUBLIC_REPORT_MAX_IMAGE_BYTES` (set identical values for the server and browser build). The development map uses OpenStreetMap tiles by default. Configure `NEXT_PUBLIC_MAP_TILE_URL` to a `{z}/{x}/{y}` tile template for another provider.
+
+## 6. Public comments (M4)
+
+Comment throttling uses the existing PostgreSQL-backed `rate_limits` table. Optional tuning variables are `COMMENT_RATE_WINDOW_SECONDS` (600), `COMMENT_RATE_GUEST_MAX` (5), `COMMENT_RATE_REPORT_MAX` (3), `COMMENT_RATE_SOURCE_MAX` (20), and `COMMENT_DUPLICATE_WINDOW_SECONDS` (600). Configure the trusted proxy variables above if source IP throttling is required in production. Source IP rate keys use HMAC with the existing `BETTER_AUTH_SECRET`; no additional secret or service is required. See [abuse prevention](abuse-prevention.md) for operational and privacy details.

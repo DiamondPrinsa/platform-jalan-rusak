@@ -8,6 +8,10 @@ export function ReportCardSkeleton() {
   return <article className="report-card" aria-hidden="true"><Skeleton className="skeleton-image" /><div className="report-card-content"><div className="skeleton-card-meta"><Skeleton className="skeleton-line short"/><Skeleton className="skeleton-line short"/></div><Skeleton className="skeleton-line title" /><Skeleton className="skeleton-line" /><Skeleton className="skeleton-line medium"/><div className="skeleton-badges"><Skeleton/><Skeleton/><Skeleton/></div></div></article>;
 }
 
+export function ReportListSkeleton({ pageSize = 12 }: { pageSize?: number }) {
+  return <section aria-busy="true" aria-live="polite"><span className="sr-only">Memuat laporan</span><div className="results-heading"><Skeleton className="skeleton-line medium"/><Skeleton className="skeleton-line short"/></div><div className="report-grid">{Array.from({length: Math.min(pageSize, 12)},(_,i)=><ReportCardSkeleton key={i}/>)}</div><nav className="pagination" aria-hidden="true"><Skeleton className="skeleton-line medium"/></nav></section>;
+}
+
 export function ListingSkeleton() {
   return <main className="page-container" aria-busy="true"><span className="sr-only">Memuat laporan</span><div className="page-heading"><div><Skeleton className="skeleton-line short"/><Skeleton className="skeleton-line title"/><Skeleton className="skeleton-line medium"/></div><Skeleton className="skeleton-button"/></div><div className="filter-panel skeleton-filter"><Skeleton className="skeleton-field search"/>{Array.from({length:6},(_,i)=><Skeleton className="skeleton-field" key={i}/>) }<Skeleton className="skeleton-field"/><Skeleton className="skeleton-button"/></div><div className="results-heading"><Skeleton className="skeleton-line medium"/><Skeleton className="skeleton-line short"/></div><div className="report-grid">{Array.from({ length: 12 }, (_, i) => <ReportCardSkeleton key={i}/>)}</div><nav className="pagination"><Skeleton className="skeleton-line medium"/></nav></main>;
 }
