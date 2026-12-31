@@ -18,6 +18,10 @@ const transitions: Record<HandlingStatus, readonly HandlingStatus[]> = {
   CANCELLED: [],
 };
 
+export function permittedHandlingStatuses(current: HandlingStatus, role: CurrentAdmin["role"]) {
+  return current === "COMPLETED" && role !== "SUPER_ADMIN" ? [] : transitions[current];
+}
+
 export async function updateReportHandling(admin: CurrentAdmin, rawReportId: string, rawInput: unknown) {
   const reportId = reportIdSchema.parse(rawReportId);
   const input = handlingInputSchema.parse(rawInput);

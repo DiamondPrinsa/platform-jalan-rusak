@@ -12,6 +12,10 @@ const transitions = {
   IN_PROGRESS: ["COMPLETED", "CANCELLED"],
 } satisfies Record<(typeof ACTIVE_ASSIGNMENT_STATUSES)[number], readonly string[]>;
 
+export function permittedAssignmentStatuses(status: keyof typeof transitions | "COMPLETED" | "CANCELLED") {
+  return status === "ASSIGNED" || status === "IN_PROGRESS" ? transitions[status] : [];
+}
+
 const assignmentSelect = {
   id: true,
   reportId: true,
@@ -42,7 +46,7 @@ async function updateAssignmentStatus(
     throw new WorkflowError("NOT_FOUND", "Assignment not found for this report.");
   }
 
-  const allowedStatuses: readonly string[] = transitions[input.expectedStatus];
+  const allowedStatuses: readonly string[] = permittedAssignmentStatuses(input.expectedStatus);
   if (assignment.status !== input.expectedStatus || !allowedStatuses.includes(input.status)) {
     throw new WorkflowError("CONFLICT", "This assignment transition is not permitted.");
   }
