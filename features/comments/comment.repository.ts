@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import type { CommentStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 
 const publicCommentSelect = {
@@ -23,7 +24,7 @@ export function decodeCommentCursor(value: string): CommentCursor | null {
     const separator = decoded.lastIndexOf("|");
     const createdAt = new Date(decoded.slice(0, separator));
     const id = decoded.slice(separator + 1);
-    if (separator < 0 || !id || !/^[0-9a-f-]{36}$/i.test(id) || Number.isNaN(createdAt.getTime())) return null;
+    if (separator < 0 || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) || Number.isNaN(createdAt.getTime())) return null;
     return { id, createdAt };
   } catch {
     return null;
@@ -92,23 +93,25 @@ export async function createPendingComment(params: { reportId: string; guestId: 
   });
 }
 
-export async function listPendingComments(cursor: CommentCursor | null, pageSize: number) {
+export async function listModerationComments(cursor: CommentCursor | null, pageSize: number, status: CommentStatus) {
   const rows = await prisma.comment.findMany({
-    where: { status: "PENDING" },
+    where: { status },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    ...(cursor ? { cursor: { id: cursor.id }, skip: 1 } : {}),
-    take: pageSize + 1,
+    ...(cursor ? { cursor: { id: cursor.id } } : {}),
+    take: pageSize + (cursor ? 2 : 1),
     select: {
       id: true,
-      report: { select: { publicCode: true, title: true } },
+      report: { select: { id: true, publicCode: true, title: true } },
       displayName: true,
       content: true,
       status: true,
       createdAt: true,
+      updatedAt: true,
     },
   });
-  const hasMore = rows.length > pageSize;
-  const items = rows.slice(0, pageSize);
+  const nextRows = cursor ? rows.filter((row) => row.id !== cursor.id) : rows;
+  const hasMore = nextRows.length > pageSize;
+  const items = nextRows.slice(0, pageSize);
   const last = items.at(-1);
   return { items, nextCursor: hasMore && last ? encodeCommentCursor({ id: last.id, createdAt: last.createdAt }) : null };
 }

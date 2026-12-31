@@ -6,7 +6,8 @@ import { enforceRateLimit } from "@/lib/security/rate-limit";
 import type { CurrentAdmin } from "@/lib/auth/admin-session";
 import { assertPermission } from "@/lib/authorization/authorization";
 import { ForbiddenCommentTransitionError, CommentNotFoundError, InvalidCommentCursorError, type ModerationAction } from "./comment.types";
-import { createPendingComment, decodeCommentCursor, listApprovedComments, listPendingComments } from "./comment.repository";
+import { createPendingComment, decodeCommentCursor, listApprovedComments, listModerationComments } from "./comment.repository";
+import type { CommentStatus } from "@/generated/prisma/enums";
 
 const WINDOW_SECONDS = readPositiveInt("COMMENT_RATE_WINDOW_SECONDS", 600);
 const GUEST_LIMIT = readPositiveInt("COMMENT_RATE_GUEST_MAX", 5);
@@ -73,11 +74,22 @@ export async function submitPublicComment(params: {
   return { submitted: true };
 }
 
-export async function listCommentsForModeration(admin: CurrentAdmin, cursorValue: string | undefined, pageSize: number) {
+export async function listCommentsForModeration(admin: CurrentAdmin, cursorValue: string | undefined, pageSize: number, status: CommentStatus = "PENDING") {
   assertPermission(admin, "comments.moderate");
   const cursor = cursorValue ? decodeCommentCursor(cursorValue) : null;
   if (cursorValue && !cursor) throw new InvalidCommentCursorError();
-  return listPendingComments(cursor, pageSize);
+  return listModerationComments(cursor, Math.max(1, Math.min(30, pageSize)), status);
+}
+
+const moderationActions: Record<CommentStatus, readonly ModerationAction[]> = {
+  PENDING: ["approve", "reject"],
+  APPROVED: ["hide"],
+  HIDDEN: ["approve"],
+  REJECTED: ["approve"],
+};
+
+export function permittedModerationActions(status: CommentStatus) {
+  return moderationActions[status];
 }
 
 export async function moderateComment(params: {
@@ -85,6 +97,7 @@ export async function moderateComment(params: {
   commentId: string;
   action: ModerationAction;
   reason?: string;
+  expectedStatus?: CommentStatus;
 }) {
   assertPermission(params.admin, "comments.moderate");
   const targetStatus = params.action === "approve" ? "APPROVED" : params.action === "reject" ? "REJECTED" : "HIDDEN";
@@ -92,12 +105,8 @@ export async function moderateComment(params: {
     const comment = await tx.comment.findUnique({ where: { id: params.commentId }, select: { id: true, status: true } });
     if (!comment) throw new CommentNotFoundError();
 
-    const allowed = params.action === "approve"
-      ? comment.status === "PENDING" || comment.status === "HIDDEN" || comment.status === "REJECTED"
-      : params.action === "reject"
-        ? comment.status === "PENDING"
-        : comment.status === "APPROVED";
-    if (!allowed) throw new ForbiddenCommentTransitionError();
+    if ((params.expectedStatus && params.expectedStatus !== comment.status) ||
+        !permittedModerationActions(comment.status).includes(params.action)) throw new ForbiddenCommentTransitionError();
 
     const changed = await tx.comment.updateMany({
       where: { id: comment.id, status: comment.status },

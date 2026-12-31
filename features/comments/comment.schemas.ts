@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CommentStatus } from "@/generated/prisma/enums";
 
 const hasValidTextCharacters = (value: string) => {
   if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/u.test(value)) return false;
@@ -26,9 +27,14 @@ export const commentPageQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(30).default(10),
 });
 
+export const moderationPageQuerySchema = commentPageQuerySchema.extend({
+  status: z.enum(CommentStatus).default("PENDING"),
+});
+
 export const moderateCommentSchema = z.object({
   action: z.enum(["approve", "reject", "hide"]),
   reason: z.string().trim().max(500).optional(),
+  expectedStatus: z.enum(CommentStatus).optional(),
 }).strict();
 
 export type PublicCommentInput = z.infer<typeof publicCommentInputSchema>;
