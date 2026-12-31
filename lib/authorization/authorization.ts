@@ -11,7 +11,7 @@ import {
 import { getPermissionsForRole } from "@/lib/authorization/permissions";
 import { prisma } from "@/lib/prisma";
 
-const ACTIVE_ASSIGNMENT_STATUSES = ["ASSIGNED", "IN_PROGRESS"] as const;
+export const ACTIVE_ASSIGNMENT_STATUSES = ["ASSIGNED", "IN_PROGRESS"] as const;
 
 /**
  * Checks whether an authenticated, active administrator has a specific permission.
@@ -104,18 +104,19 @@ export async function requireRoleFromHeaders(
  */
 export async function canAdminHandleReport(
   admin: CurrentAdmin | null | undefined,
-  reportId: string
+  reportId: string,
+  database: Pick<typeof prisma, "admin" | "reportAssignment"> = prisma
 ): Promise<boolean> {
   if (!admin || !hasPermission(admin, "reports.update_handling")) {
     return false;
   }
 
-  const dbAdmin = await prisma.admin.findUnique({
+  const dbAdmin = await database.admin.findUnique({
     where: { id: admin.id },
-    select: { id: true, role: true, isActive: true },
+    select: { id: true, userId: true, role: true, isActive: true },
   });
 
-  if (!dbAdmin || !dbAdmin.isActive) {
+  if (!dbAdmin?.isActive || dbAdmin.role !== admin.role || dbAdmin.userId !== admin.userId) {
     return false;
   }
 
@@ -131,7 +132,7 @@ export async function canAdminHandleReport(
     return false;
   }
 
-  const activeAssignment = await prisma.reportAssignment.findFirst({
+  const activeAssignment = await database.reportAssignment.findFirst({
     where: {
       reportId,
       adminId: dbAdmin.id,
