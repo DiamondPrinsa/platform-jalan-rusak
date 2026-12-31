@@ -5,6 +5,7 @@ import type { CurrentAdmin } from "@/lib/auth/admin-session";
 import {
   requirePermissionFromHeaders,
 } from "@/lib/authorization/authorization";
+import { ForbiddenAdminError } from "@/lib/authorization/authorization.types";
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 
@@ -23,6 +24,13 @@ export class AdminProvisioningValidationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "AdminProvisioningValidationError";
+  }
+}
+
+export class AdminDeactivationConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AdminDeactivationConflictError";
   }
 }
 
@@ -216,16 +224,24 @@ export async function deactivateAdminBySuperAdmin(params: {
     "admins.deactivate"
   );
 
-  if (actor.id === params.targetAdminId) {
+  const targetAdminId = params.targetAdminId.toLowerCase();
+  if (actor.id === targetAdminId) {
     throw new AdminProvisioningValidationError(
       "You cannot deactivate your own administrator account."
     );
   }
 
   await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('admin-deactivation', 0))::text`;
+    const currentActor = await tx.admin.findUnique({
+      where: { id: actor.id },
+      select: { role: true, isActive: true },
+    });
+    if (!currentActor?.isActive || currentActor.role !== "SUPER_ADMIN") throw new ForbiddenAdminError();
+
     const target = await tx.admin.findUnique({
-      where: { id: params.targetAdminId },
-      select: { id: true, userId: true, isActive: true },
+      where: { id: targetAdminId },
+      select: { id: true, userId: true, role: true, isActive: true },
     });
 
     if (!target) {
@@ -233,6 +249,9 @@ export async function deactivateAdminBySuperAdmin(params: {
     }
 
     if (target.isActive) {
+      if (target.role === "SUPER_ADMIN" && await tx.admin.count({ where: { role: "SUPER_ADMIN", isActive: true } }) <= 1) {
+        throw new AdminDeactivationConflictError("The last active Super Admin cannot be deactivated.");
+      }
       await tx.admin.update({
         where: { id: target.id },
         data: { isActive: false },
@@ -251,7 +270,7 @@ export async function deactivateAdminBySuperAdmin(params: {
         entityId: target.id,
       },
     });
-  });
+  }, { isolationLevel: "ReadCommitted" });
 }
 
 /**

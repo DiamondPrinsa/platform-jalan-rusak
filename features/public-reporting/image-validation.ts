@@ -29,7 +29,7 @@ export function inspectImage(bytes: Uint8Array): ImageMetadata | null {
       }
       offset += length + 2;
     }
-  } else if (bytes[0] === 0x89 && String.fromCharCode(...bytes.slice(1, 4)) === "PNG" && bytes[12] === 0x49 && bytes[13] === 0x48) {
+  } else if (bytes.length >= 24 && bytes[0] === 0x89 && String.fromCharCode(...bytes.slice(1, 4)) === "PNG" && bytes[12] === 0x49 && bytes[13] === 0x48) {
     mimeType = "image/png";
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     width = view.getUint32(16);

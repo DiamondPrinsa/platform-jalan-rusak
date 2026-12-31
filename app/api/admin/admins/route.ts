@@ -7,6 +7,9 @@ import {
 } from "@/lib/auth/admin-provisioning";
 import { createAdminSchema } from "@/lib/auth/admin-auth.schemas";
 import { withAdminRouteGuard } from "@/lib/authorization/guards";
+import { isSameOrigin } from "@/features/public-reporting/public-reporting.service";
+import { ForbiddenAdminError } from "@/lib/authorization/authorization.types";
+import { readLimitedJson } from "@/lib/security/limited-json";
 
 /**
  * Lists administrator accounts (SUPER_ADMIN only).
@@ -32,17 +35,16 @@ export const GET = withAdminRouteGuard(
  */
 export const POST = withAdminRouteGuard(
   async (request) => {
-    let rawBody: unknown;
-    try {
-      rawBody = await request.json();
-    } catch {
+    if (!request.headers.get("origin") || !isSameOrigin(request)) throw new ForbiddenAdminError();
+    const body = await readLimitedJson(request, 16 * 1024);
+    if (!body.ok) {
       return NextResponse.json(
         { error: "Invalid JSON request body." },
-        { status: 400 }
+        { status: body.reason === "too-large" ? 413 : 400 }
       );
     }
 
-    const parsed = createAdminSchema.safeParse(rawBody);
+    const parsed = createAdminSchema.safeParse(body.value);
     if (!parsed.success) {
       return NextResponse.json(
         {

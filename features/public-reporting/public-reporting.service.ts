@@ -15,7 +15,18 @@ const uploadPrefix = (guestId: string) => `public-reports/${guestId}/`;
 export function isSameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
   if (!origin) return true;
-  try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
+  try {
+    const target = new URL(request.url);
+    const host = request.headers.get("host");
+    // NextRequest normalizes loopback URLs to localhost even when the browser used an IP address.
+    if (host) {
+      if (/[\s,/@?#\\]/u.test(host)) return false;
+      return origin === new URL(`${target.protocol}//${host}`).origin;
+    }
+    return origin === target.origin;
+  } catch {
+    return false;
+  }
 }
 
 export async function uploadCapturedImage(request: Request): Promise<{ storageKey: string; mimeType: string; width: number; height: number; sizeBytes: number }> {
