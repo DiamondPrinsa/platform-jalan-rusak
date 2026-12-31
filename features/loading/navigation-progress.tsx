@@ -5,6 +5,11 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 export function NavigationProgress() {
   const pathname = usePathname();
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return null;
+  return <PublicNavigationProgress pathname={pathname} />;
+}
+
+function PublicNavigationProgress({ pathname }: { pathname: string }) {
   const searchParams = useSearchParams();
   const routeKey = `${pathname}?${searchParams.toString()}`;
   const [active, setActive] = useState(false);
